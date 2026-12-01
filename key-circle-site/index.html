@@ -225,12 +225,12 @@ function loadSet(key){try{const x=JSON.parse(localStorage.getItem(key)||"null");
 function saveSet(key,set){localStorage.setItem(key,JSON.stringify([...set]))}
 function keySelector(el,set,storageKey,onChange){function draw(){el.innerHTML=`<div class="keySelectTop"><strong>테스트 키 · ${set.size}개 선택</strong><div class="tinyActions"><button type="button" data-a="all">전체</button><button type="button" data-a="clear">해제</button></div></div><div class="keyChecks">${CIRCLE.map(k=>`<button type="button" class="keyCheck ${set.has(k)?"active":""}" data-k="${k}">${k}</button>`).join("")}</div>`;el.querySelectorAll("[data-k]").forEach(b=>b.addEventListener("click",()=>{set.has(b.dataset.k)?set.delete(b.dataset.k):set.add(b.dataset.k);saveSet(storageKey,set);draw();onChange()}));el.querySelector('[data-a="all"]').addEventListener("click",()=>{CIRCLE.forEach(k=>set.add(k));saveSet(storageKey,set);draw();onChange()});el.querySelector('[data-a="clear"]').addEventListener("click",()=>{set.clear();saveSet(storageKey,set);draw();onChange()})}draw()}
 
-let dKeys=loadSet("degreeQuizKeys"),dCorrect=0,dTotal=0,dLock=false,dQ=null,dAdvanceTimer=null;
-function newDegree(){if(dAdvanceTimer){clearTimeout(dAdvanceTimer);dAdvanceTimer=null}dLock=false;const ks=[...dKeys];if(!ks.length){$("degreeQuestion").textContent="키를 1개 이상 선택";$("degreeAnswers").innerHTML="";$("degreeFeedback").textContent="위에서 테스트할 키를 눌러줘";return}const key=ks[Math.floor(Math.random()*ks.length)],deg=2+Math.floor(Math.random()*6),correct=K[key].n[deg-1],pool=[...new Set(Object.values(K).flatMap(x=>x.n))];dQ={key,deg,correct};$("degreeQuestion").textContent=`${key} Major · ${deg}도`;$("degreeAnswers").innerHTML=sample(correct,pool).map(x=>`<button class="ans">${x}</button>`).join("");$("degreeFeedback").textContent="";$("degreeAnswers").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{if(dLock)return;dLock=true;dTotal++;const ok=b.textContent===correct;if(ok)dCorrect++;$("degreeAnswers").querySelectorAll("button").forEach(x=>{if(x.textContent===correct)x.classList.add("correct");else if(x===b)x.classList.add("wrong")});$("degreeFeedback").textContent=ok?`정답 · ${correct}`:`오답 · 정답 ${correct}`;$("dCorrect").textContent=dCorrect;$("dTotal").textContent=dTotal;if(ok)dAdvanceTimer=setTimeout(newDegree,1000)}))}
+let dKeys=loadSet("degreeQuizKeys"),dCorrect=0,dTotal=0,dLock=false,dQ=null,dAdvanceTimer=null,dRecent=[];
+function newDegree(){if(dAdvanceTimer){clearTimeout(dAdvanceTimer);dAdvanceTimer=null}dLock=false;const ks=[...dKeys];if(!ks.length){$("degreeQuestion").textContent="키를 1개 이상 선택";$("degreeAnswers").innerHTML="";$("degreeFeedback").textContent="위에서 테스트할 키를 눌러줘";return}const allQ=ks.flatMap(key=>[2,3,4,5,6,7].map(deg=>({key,deg,sig:`${key}|${deg}`}))),fresh=allQ.filter(q=>!dRecent.includes(q.sig)),source=fresh.length?fresh:allQ,q=source[Math.floor(Math.random()*source.length)],key=q.key,deg=q.deg,correct=K[key].n[deg-1],pool=[...new Set(Object.values(K).flatMap(x=>x.n))];dRecent.push(q.sig);if(dRecent.length>3)dRecent.shift();dQ={key,deg,correct};$("degreeQuestion").textContent=`${key} Major · ${deg}도`;$("degreeAnswers").innerHTML=sample(correct,pool).map(x=>`<button class="ans">${x}</button>`).join("");$("degreeFeedback").textContent="";$("degreeAnswers").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{if(dLock)return;dLock=true;dTotal++;const ok=b.textContent===correct;if(ok)dCorrect++;$("degreeAnswers").querySelectorAll("button").forEach(x=>{if(x.textContent===correct)x.classList.add("correct");else if(x===b)x.classList.add("wrong")});$("degreeFeedback").textContent=ok?`정답 · ${correct}`:`오답 · 정답 ${correct}`;$("dCorrect").textContent=dCorrect;$("dTotal").textContent=dTotal;if(ok)dAdvanceTimer=setTimeout(newDegree,1000)}))}
 keySelector($("degreeKeySelect"),dKeys,"degreeQuizKeys",newDegree);$("degreeNext").addEventListener("click",newDegree);
 
-let pKeys=loadSet("progQuizKeys"),pCorrect=0,pTotal=0,pLock=false,pQ=null;
-function newProgQ(){pLock=false;const ks=[...pKeys];if(!ks.length){$("progQuestion").textContent="키를 1개 이상 선택";$("progAnswers").innerHTML="";$("progFeedback").textContent="위에서 테스트할 키를 눌러줘";return}const key=ks[Math.floor(Math.random()*ks.length)],p=PROGS[Math.floor(Math.random()*PROGS.length)];pQ={key,p};$("progQuestion").textContent=prog(key,p).join(" → ");const choicePool=ks.length>=4?ks:CIRCLE;$("progAnswers").innerHTML=sample(key,choicePool).map(x=>`<button class="ans">${x} Major</button>`).join("");$("progFeedback").textContent="";$("progAnswers").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{if(pLock)return;pLock=true;pTotal++;const v=b.textContent.replace(" Major",""),ok=v===key;if(ok)pCorrect++;$("progAnswers").querySelectorAll("button").forEach(x=>{if(x.textContent.replace(" Major","")===key)x.classList.add("correct");else if(x===b)x.classList.add("wrong")});$("progFeedback").textContent=`${ok?"정답":"오답"} · ${key} Major · ${p.n} (${p.m})`;$("pCorrect").textContent=pCorrect;$("pTotal").textContent=pTotal}))}
+let pKeys=loadSet("progQuizKeys"),pCorrect=0,pTotal=0,pLock=false,pQ=null,pRecent=[];
+function newProgQ(){pLock=false;const ks=[...pKeys];if(!ks.length){$("progQuestion").textContent="키를 1개 이상 선택";$("progAnswers").innerHTML="";$("progFeedback").textContent="위에서 테스트할 키를 눌러줘";return}const allQ=ks.flatMap(key=>PROGS.map(p=>({key,p,sig:`${key}|${p.n}`}))),fresh=allQ.filter(q=>!pRecent.includes(q.sig)),source=fresh.length?fresh:allQ,q=source[Math.floor(Math.random()*source.length)],key=q.key,p=q.p;pRecent.push(q.sig);if(pRecent.length>3)pRecent.shift();pQ={key,p};$("progQuestion").textContent=prog(key,p).join(" → ");const choicePool=ks.length>=4?ks:CIRCLE;$("progAnswers").innerHTML=sample(key,choicePool).map(x=>`<button class="ans">${x} Major</button>`).join("");$("progFeedback").textContent="";$("progAnswers").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{if(pLock)return;pLock=true;pTotal++;const v=b.textContent.replace(" Major",""),ok=v===key;if(ok)pCorrect++;$("progAnswers").querySelectorAll("button").forEach(x=>{if(x.textContent.replace(" Major","")===key)x.classList.add("correct");else if(x===b)x.classList.add("wrong")});$("progFeedback").textContent=`${ok?"정답":"오답"} · ${key} Major · ${p.n} (${p.m})`;$("pCorrect").textContent=pCorrect;$("pTotal").textContent=pTotal}))}
 keySelector($("progKeySelect"),pKeys,"progQuizKeys",newProgQ);$("progNext").addEventListener("click",newProgQ);
 
 
@@ -300,7 +300,7 @@ function spellInterval(root,semi,dir="up"){
 function hz(midi){return midiFreq(midi).toFixed(2)}
 
 // Melody degree training
-let melody=[1,3,2,5],melodyAnswer=[];
+let melody=[1,3,2,5],melodyAnswer=[],melodyRecent=[];
 for(let i=1;i<=7;i++){
   const b=document.createElement("button");b.type="button";b.textContent=i;
   b.addEventListener("click",()=>{if(melodyAnswer.length<4){melodyAnswer.push(i);renderMelodySlots()}});
@@ -313,7 +313,7 @@ function playMelody(){
   if(withRef){playNote(K[key].n[0],inst,4,t,.72);t+=.92;}
   melody.forEach((d,i)=>playNote(K[key].n[d-1],inst,4,t+i*.52,.72));
 }
-function newMelody(){melody=Array.from({length:4},()=>1+Math.floor(Math.random()*7));melodyAnswer=[];renderMelodySlots();$("melodyFeedback").textContent="";setTimeout(playMelody,80)}
+function newMelody(){const key=$("earKey").value;let next,sig,tries=0;do{next=Array.from({length:4},()=>1+Math.floor(Math.random()*7));sig=`${key}|${next.join("-")}`;tries++}while(melodyRecent.includes(sig)&&tries<50);melody=next;melodyRecent.push(sig);if(melodyRecent.length>3)melodyRecent.shift();melodyAnswer=[];renderMelodySlots();$("melodyFeedback").textContent="";setTimeout(playMelody,80)}
 $("playMelody").addEventListener("click",playMelody);
 $("newMelody").addEventListener("click",newMelody);
 $("melodyUndo").addEventListener("click",()=>{melodyAnswer.pop();renderMelodySlots()});
@@ -332,7 +332,7 @@ function loadIntervalSet(){
   return new Set(INTERVALS.map(i=>i.semi));
 }
 const intervalSet=loadIntervalSet();
-let intervalQ={rootMidi:60,interval:3,direction:"up",playback:"sequential"},intervalLock=false;
+let intervalQ={rootMidi:60,interval:3,direction:"up",playback:"sequential"},intervalLock=false,intervalRecent=[];
 function saveIntervalSet(){localStorage.setItem("intervalQuizSet",JSON.stringify([...intervalSet]))}
 function renderIntervalRange(){
   $("intervalRangeCount").textContent=`${intervalSet.size}개`;
@@ -371,12 +371,17 @@ function newInterval(){
   const pool=[...intervalSet];
   intervalLock=false;
   if(!pool.length){$("intervalFeedback").textContent="출제 음정을 1개 이상 선택";return}
-  const interval=weightedIntervalPick(pool);
-  const direction=resolveDirection(),playback=resolvePlayback();
-  // Keep both notes in a comfortable C3~C6-ish range.
-  let rootMidi=60+Math.floor(Math.random()*10);
-  if(direction==="up" && rootMidi+interval>83)rootMidi=83-interval;
-  if(direction==="down" && rootMidi-interval<48)rootMidi=48+interval;
+  let interval,direction,playback,rootMidi,sig,tries=0;
+  do{
+    interval=weightedIntervalPick(pool);
+    direction=resolveDirection();playback=resolvePlayback();
+    rootMidi=60+Math.floor(Math.random()*10);
+    if(direction==="up" && rootMidi+interval>83)rootMidi=83-interval;
+    if(direction==="down" && rootMidi-interval<48)rootMidi=48+interval;
+    sig=`${rootMidi}|${interval}|${direction}|${playback}`;
+    tries++;
+  }while(intervalRecent.includes(sig)&&tries<50);
+  intervalRecent.push(sig);if(intervalRecent.length>3)intervalRecent.shift();
   intervalQ={rootMidi,interval,direction,playback};
   $("intervalFeedback").textContent="";
   $("intervalPlayHint").textContent=`${direction==="up"?"상승":"하강"} · ${playback==="harmonic"?"동시에":"첫 음 → 둘째 음"}`;
